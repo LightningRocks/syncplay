@@ -173,7 +173,10 @@ function chat_update()
         end
     end
 
-    local xpos = opts['chatLeftMargin']
+    -- Draw Syncplay's notifications and chat in the top right, so they don't
+    -- overlap mpv's own OSD messages in the top left (chatLeftMargin is used
+    -- as the right margin)
+    local xpos = CANVAS_WIDTH - opts['chatLeftMargin']
     local ypos = opts['chatTopMargin']
     chat_ass = "\n".."{\\pos("..xpos..","..ypos..")}".. chat_ass
 
@@ -550,7 +553,7 @@ function get_output_style()
                    '\\1a&H00&\\3a&H00&\\4a&H99&' ..
                    '\\1c&H'..fontColor..'&\\3c&H111111&\\4c&H000000&' ..
                    '\\fn' .. opts['chatOutputFontFamily'] .. '\\fs' .. (opts['chatOutputRelativeFontSize']*FONT_SIZE_MULTIPLIER) .. '\\b' .. bold ..
-                   '\\u'  .. underline .. '\\a5\\MarginV=500' .. '}'
+                   '\\u'  .. underline .. '\\a7\\MarginV=500' .. '}'
 
     --mp.osd_message("",0)
     return style

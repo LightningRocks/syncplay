@@ -694,7 +694,9 @@ end
 
 function limit_text_width(str)
     if str == nil or str == "" then return str end
-    local fontSize = opts['chatOutputRelativeFontSize'] * FONT_SIZE_MULTIPLIER
+    -- Syncplay only sends chatOutputRelativeFontSize after startup, so fall back
+    -- to its default (24) until then
+    local fontSize = (tonumber(opts['chatOutputRelativeFontSize']) or 24) * FONT_SIZE_MULTIPLIER
     local maxWidth = CANVAS_WIDTH * MAX_TEXT_WIDTH_FRACTION
     local pieces, widths = {}, {}
     local lineWidth = 0

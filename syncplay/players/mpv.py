@@ -471,6 +471,8 @@ class MpvPlayer(BasePlayer):
             self._listener.setReadyToSend(True)
 
     def _setOSDPosition(self):
+        # Keep mpv's own OSD position (top left) instead of moving it below Syncplay's chat
+        return
         if (
             self._client._config['chatMoveOSD'] and (
                 self._client._config['chatOutputEnabled'] or (
@@ -606,14 +608,17 @@ class MpvPlayer(BasePlayer):
             # to allow that version of python to be executed in the mpv subprocess.
             if isMacOS():
                 try:
-                    env['PATH'] = '/opt/homebrew/bin:/usr/local/bin:/usr/bin'
-                    ytdl_path = subprocess.check_output(['which', 'youtube-dl'], text=True, env=env).rstrip('\n')
+                    # Use a restricted PATH only for finding youtube-dl. Don't hand it
+                    # to mpv: it lacks /bin, so mpv scripts (e.g. thumbfast) can't run
+                    # ps, chmod or sh.
+                    lookupEnv = dict(env, PATH='/opt/homebrew/bin:/usr/local/bin:/usr/bin')
+                    ytdl_path = subprocess.check_output(['which', 'youtube-dl'], text=True, env=lookupEnv).rstrip('\n')
                     with open(ytdl_path, 'rb') as f:
                         ytdl_shebang = f.readline()
                     ytdl_python = ytdl_shebang.decode('utf-8').lstrip('!#').rstrip('\n')
                     if '/usr/bin/env' in ytdl_python:
                         python_name = ytdl_python.split(' ')[1]
-                        python_executable = subprocess.check_output(['which', python_name], text=True, env=env).rstrip('\n')
+                        python_executable = subprocess.check_output(['which', python_name], text=True, env=lookupEnv).rstrip('\n')
                     else:
                         python_executable = ytdl_python
                     pythonLibs = subprocess.check_output([python_executable, '-E', '-c',

@@ -213,7 +213,7 @@ function process_alert_osd()
         elseif alert_osd_mood == MOOD_GOOD then
             messageColour = "{\\1c&H"..GOOD_ALERT_TEXT_COLOUR.."}"
         end
-        local messageString = wordwrapify_string(ass_escape_preserving_newlines(alert_osd), false)
+        local messageString = wordwrapify_string(limit_text_width(ass_escape_preserving_newlines(alert_osd)), false)
         local startRow = 0
         if messageString ~= '' and messageString ~= nil then
             local toDisplay
@@ -237,7 +237,7 @@ function process_notification_osd(startRow)
         local messageColour
         messageColour = "{\\1c&H"..NOTIFICATION_TEXT_COLOUR.."}"
         local messageString
-        messageString = wordwrapify_string(ass_escape_preserving_newlines(notification_osd), false)
+        messageString = wordwrapify_string(limit_text_width(ass_escape_preserving_newlines(notification_osd)), false)
         messageString = messageColour..messageString
         messageString = format_chatroom(messageString)
         stringToAdd = messageString
@@ -275,7 +275,7 @@ end
 function process_chat_item_chatroom(i, startRow)
     local text = chat_log[i].text
     if text ~= '' then
-        local text = wordwrapify_string(ass_escape(text), false)
+        local text = wordwrapify_string(limit_text_width(ass_escape(text)), false)
         local rowNumber = i+startRow-1
         return(format_chatroom(text))
     end
@@ -673,6 +673,80 @@ end
 
 local function is_regional_indicator(codepoint)
     return codepoint ~= nil and codepoint >= 0x1F1E6 and codepoint <= 0x1F1FF
+end
+
+-- Wrap Syncplay's OSD text at a fraction of the screen width so long messages
+-- (e.g. long filenames) stay on the right and don't run across mpv's own
+-- OSD messages on the left. Works on ass_escape()d text and inserts \N breaks,
+-- preferring to break at the last space on the line.
+local MAX_TEXT_WIDTH_FRACTION = 0.5
+
+local function char_width_em(codepoint)
+    if codepoint == nil then return 0.6 end
+    if codepoint == 0xFEFF or codepoint == 0x200B then return 0 end
+    if codepoint < 0x80 then
+        if codepoint >= 0x41 and codepoint <= 0x5A then return 0.68 end
+        return 0.56
+    end
+    if codepoint >= 0x1100 then return 1.0 end
+    return 0.62
+end
+
+function limit_text_width(str)
+    if str == nil or str == "" then return str end
+    local fontSize = opts['chatOutputRelativeFontSize'] * FONT_SIZE_MULTIPLIER
+    local maxWidth = CANVAS_WIDTH * MAX_TEXT_WIDTH_FRACTION
+    local pieces, widths = {}, {}
+    local lineWidth = 0
+    local lastSpace = nil
+    local pos = 1
+    local len = str:len()
+    while pos <= len do
+        local nextPos = next_utf8(str, pos)
+        if nextPos <= pos then break end
+        local unit = str:sub(pos, nextPos - 1)
+        local w
+        local isBreak = false
+        if unit == "\\" and nextPos <= len then
+            local afterPos = next_utf8(str, nextPos)
+            local escaped = str:sub(nextPos, afterPos - 1)
+            if escaped == "N" or escaped == "n" then
+                isBreak = true
+            end
+            w = char_width_em(escaped == "\239\187\191" and 0x5C or utf8_codepoint_at(str, nextPos))
+            unit = unit .. escaped
+            nextPos = afterPos
+        else
+            w = char_width_em(utf8_codepoint_at(str, pos))
+        end
+        if isBreak then
+            pieces[#pieces + 1] = unit
+            widths[#widths + 1] = 0
+            lineWidth = 0
+            lastSpace = nil
+        else
+            w = w * fontSize
+            if lineWidth > 0 and lineWidth + w > maxWidth then
+                if lastSpace then
+                    pieces[lastSpace] = "\\N"
+                    widths[lastSpace] = 0
+                    lineWidth = 0
+                    for i = lastSpace + 1, #pieces do lineWidth = lineWidth + widths[i] end
+                else
+                    pieces[#pieces + 1] = "\\N"
+                    widths[#widths + 1] = 0
+                    lineWidth = 0
+                end
+                lastSpace = nil
+            end
+            pieces[#pieces + 1] = unit
+            widths[#widths + 1] = w
+            lineWidth = lineWidth + w
+            if unit == " " then lastSpace = #pieces end
+        end
+        pos = nextPos
+    end
+    return table.concat(pieces)
 end
 
 function wordwrapify_string(line, restoreBackslashSubstitute)

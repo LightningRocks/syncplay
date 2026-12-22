@@ -23,7 +23,9 @@
 local CANVAS_WIDTH = 1920
 local CANVAS_HEIGHT = 1080
 local ROW_HEIGHT = 100
-local chat_format = "{\\fs50}{\an1}"
+-- Top-right aligned, matching get_output_style(), for messages shown before
+-- Syncplay has sent its chat options
+local chat_format = "{\\fs50}{\\an9}"
 local max_scrolling_rows = 100
 local MOVEMENT_PER_SECOND = 200
 local TICK_INTERVAL = 0.01
